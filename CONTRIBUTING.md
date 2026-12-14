@@ -18,11 +18,14 @@ Hyprland, PipeWire, Node.js, ShellCheck, and `qmllint`.
 ```sh
 git clone https://github.com/bolens/omarchy-privacy-devices.git
 cd omarchy-privacy-devices
+npm test
 npm run hooks:install
 ```
 
-The pre-commit hook validates the staged release payload and runs the
-deterministic suite. Graphical and live-system checks remain explicit.
+`npm test` runs the full CI gate in an isolated headless container (rootless
+Podman or Docker). The pre-commit hook validates the staged release payload and
+runs the portable suite; set `PLUGIN_PREPUSH_HEADLESS=1` to run the full gate
+before each push. Session, live-system and device checks remain explicit.
 
 Install the checkout through Omarchy for integration tests. Use only controls
 you can safely restore.

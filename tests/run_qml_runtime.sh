@@ -20,6 +20,11 @@ if [[ -z $shell_root ]]; then
     if [[ -d "$candidate/Commons" && -d "$candidate/Ui" ]]; then shell_root=$candidate; break; fi
   done
 fi
+# Check every dependency before creating owned temporary state.
+[[ -d "$shell_root/Commons" && -d "$shell_root/Ui" ]] || {
+  printf 'Omarchy Shell modules not found under %s\n' "$shell_root" >&2
+  exit 1
+}
 runtime_parent="$(mktemp -d "${TMPDIR:-/tmp}/privacy-qml-runtime.XXXXXX")"
 runtime_dir="$runtime_parent/runtime tree"
 mkdir "$runtime_dir"
@@ -34,10 +39,6 @@ trap cleanup_runtime EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 
-[[ -d "$shell_root/Commons" && -d "$shell_root/Ui" ]] || {
-  printf 'Omarchy Shell modules not found under %s\n' "$shell_root" >&2
-  exit 1
-}
 find "$plugin_dir" -maxdepth 1 -type f -exec ln -s -- '{}' "$runtime_dir/" \;
 ln -s -- "$plugin_dir/tests" "$runtime_dir/tests"
 find "$plugin_dir/tests/qml" -maxdepth 1 -type f -name 'Runtime*Test.qml' -exec ln -s -- '{}' "$runtime_dir/" \;

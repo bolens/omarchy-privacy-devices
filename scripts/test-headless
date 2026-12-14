@@ -1,0 +1,175 @@
+#!/usr/bin/env bash
+# Run the Woodpecker pipelines locally in their pinned containers.
+#
+# Nothing from the host desktop is shared: no Wayland/X11 display, PipeWire or
+# D-Bus socket, XDG runtime directory, device, or Docker socket is mounted, and
+# no host environment variable is passed through. Window and audio harnesses run
+# against the owned headless labwc compositor and private PipeWire registry that
+# scripts/qml-runtime-fixture.py creates inside the container.
+#
+# The checkout is snapshotted (tracked and untracked, non-ignored files) into a
+# private clone, so the working tree, index and Git configuration are unchanged.
+set -euo pipefail
+
+usage() {
+  cat <<'USAGE'
+Usage: scripts/test-headless [--keep] [plugin|repository|site|devenv|compatibility|all]...
+
+Runs the named Woodpecker pipelines (default: plugin) with the same images,
+commands, user and network boundaries as .woodpecker/<name>.yml.
+
+  plugin      archive, ShellCheck, strict QML and the owned headless runtime
+  repository  source/workflow policy, changelog and document integrity
+  site        Pages build/tests and the Chrome accessibility audit
+  devenv      native devenv shell test in the pinned Nix image
+  compatibility  supported Omarchy release and the quattro canary
+  all         plugin, repository and site (the required PR checks)
+
+Environment:
+  CONTAINER_ENGINE  podman (default when installed) or docker
+  --keep            keep the private snapshot directory for inspection
+USAGE
+}
+
+root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
+keep=false
+pipelines=()
+for argument in "$@"; do
+  case "$argument" in
+    -h|--help) usage; exit 0 ;;
+    --keep) keep=true ;;
+    plugin|repository|site|devenv|compatibility) pipelines+=("$argument") ;;
+    all) pipelines+=(plugin repository site) ;;
+    *) usage >&2; exit 2 ;;
+  esac
+done
+(( ${#pipelines[@]} )) || pipelines=(plugin)
+
+engine=${CONTAINER_ENGINE:-}
+if [[ -z $engine ]]; then
+  if command -v podman >/dev/null; then engine=podman
+  elif command -v docker >/dev/null; then engine=docker
+  else printf 'test-headless needs podman or docker.\n' >&2; exit 2
+  fi
+fi
+command -v "$engine" >/dev/null || { printf 'Container engine not found: %s\n' "$engine" >&2; exit 2; }
+rootless=false
+engine_version=$("$engine" --version 2>/dev/null || true)
+if [[ $(basename -- "$engine") == *podman* || ${engine_version,,} == *podman* ]]; then rootless=true; fi
+
+# The pinned image of a pipeline step is read from its Woodpecker file so the
+# local run can never drift from CI.
+step_image() {
+  local file=$root/.woodpecker/$1.yml step=$2
+  awk -v step="$step" '
+    $0 ~ "^  - name: " step "$" { found=1; next }
+    found && /^  - name: / { exit }
+    found && /^    image: / { print $2; exit }
+  ' "$file" | {
+    # Docker and Woodpecker resolve short names on Docker Hub; Podman needs it said.
+    read -r image || exit 0
+    if [[ $image != */* ]]; then printf 'docker.io/library/%s\n' "$image"
+    elif [[ ${image%%/*} == *.* || ${image%%/*} == *:* || ${image%%/*} == localhost ]]; then printf '%s\n' "$image"
+    else printf 'docker.io/%s\n' "$image"
+    fi
+  }
+}
+
+scratch=$(mktemp -d "${TMPDIR:-/tmp}/plugin-headless.XXXXXX")
+cleanup() {
+  local status=$?
+  if [[ $keep == true ]]; then
+    printf 'Kept snapshot: %s\n' "$scratch" >&2
+  else
+    # Rootful Docker may leave files owned by container users; remove them from
+    # inside a container instead of requiring host privileges.
+    if [[ $rootless == false && -d $scratch/src ]]; then
+      "$engine" run --rm --network none --volume "$scratch:/scratch" "$(step_image plugin plugin)" \
+        rm -rf /scratch/src >/dev/null 2>&1 || true
+    fi
+    rm -rf -- "$scratch" 2>/dev/null || chmod -R u+rwX -- "$scratch" 2>/dev/null; rm -rf -- "$scratch" || true
+  fi
+  exit "$status"
+}
+trap cleanup EXIT INT TERM
+
+# Snapshot the working tree through a temporary index; the user's index and
+# refs are untouched. Ignored files (node_modules, _site, caches) are excluded.
+index=$scratch/index
+GIT_INDEX_FILE=$index git -C "$root" read-tree HEAD
+GIT_INDEX_FILE=$index git -C "$root" add --all
+tree=$(GIT_INDEX_FILE=$index git -C "$root" write-tree)
+commit=$(GIT_AUTHOR_NAME=snapshot GIT_AUTHOR_EMAIL=snapshot@localhost \
+  GIT_COMMITTER_NAME=snapshot GIT_COMMITTER_EMAIL=snapshot@localhost \
+  git -C "$root" commit-tree "$tree" -p HEAD -m 'Local headless test snapshot')
+git init --quiet "$scratch/src"
+git -C "$root" -c core.hooksPath=/dev/null push --quiet --no-verify "$scratch/src" "$commit:refs/heads/snapshot"
+git -C "$scratch/src" checkout --quiet snapshot
+rm -f -- "$index"
+
+run() {
+  # run NAME IMAGE NETWORK USER [ENV=VALUE...] -- COMMAND
+  local name=$1 image=$2 network=$3 user=$4; shift 4
+  local options=(--rm --init --workdir /workspace --env CI=true --env HOME=/tmp/owned-home)
+  options+=(--security-opt no-new-privileges --pids-limit 2048 --memory 6g)
+  [[ $network == none ]] && options+=(--network none)
+  if [[ $user == 10042 ]]; then
+    options+=(--cap-drop ALL)
+    if [[ $rootless == true ]]; then
+      options+=(--userns "keep-id:uid=10042,gid=10042" --user 10042:10042)
+    else
+      chmod -R a+rwX -- "$scratch/src"
+      options+=(--user 10042:10042)
+    fi
+  fi
+  while [[ $1 != -- ]]; do options+=(--env "$1"); shift; done
+  shift
+  [[ -n $image ]] || { printf 'No pinned image for %s\n' "$name" >&2; return 2; }
+  printf '\n==> %s (%s, network %s)\n' "$name" "${image%%@*}" "$network"
+  "$engine" run "${options[@]}" --volume "$scratch/src:/workspace" "$image" bash -c "mkdir -p \"\$HOME\" && $*"
+}
+
+# Container commands are single-quoted on purpose: they expand inside the container.
+# shellcheck disable=SC2016
+for pipeline in "${pipelines[@]}"; do
+  case "$pipeline" in
+    plugin)
+      run plugin/prepare "$(step_image plugin prepare)" default root -- \
+        'bash scripts/woodpecker-plugin.sh --prepare'
+      run plugin/plugin "$(step_image plugin plugin)" none 10042 -- \
+        'bash scripts/woodpecker-plugin.sh --offline'
+      rm -rf -- "$scratch/src/.woodpecker-qml-input" 2>/dev/null || true
+      ;;
+    repository)
+      run repository/source-and-workflow-policy "$(step_image repository source-and-workflow-policy)" default root -- \
+        'apt-get update -qq && apt-get install -y -qq --no-install-recommends git curl ca-certificates python3 python3-venv shellcheck >/dev/null && git config --global --add safe.directory /workspace && bash scripts/woodpecker-repository.sh --policy'
+      run repository/repository-documents "$(step_image repository repository-documents)" default root -- \
+        'apt-get update -qq && apt-get install -y -qq --no-install-recommends git curl ca-certificates python3 libxml2-utils tidy ruby >/dev/null && git config --global --add safe.directory /workspace && bash scripts/woodpecker-repository.sh --documents'
+      ;;
+    site)
+      run site/build-site "$(step_image site build-site)" default root -- \
+        'umask 022 && npm ci --ignore-scripts --no-audit --no-fund && npm run build:site && npm run test:site'
+      run site/accessibility "$(step_image site accessibility)" default root \
+        PUPPETEER_CACHE_DIR=/home/pptruser/.cache/puppeteer -- \
+        'node scripts/audit-site.mjs'
+      ;;
+    devenv)
+      run devenv/development-environment "$(step_image devenv development-environment)" default root \
+        'NIX_CONFIG=experimental-features = nix-command flakes
+sandbox = false
+build-users-group =
+max-jobs = 1
+cores = 2
+extra-substituters = https://devenv.cachix.org
+extra-trusted-public-keys = devenv.cachix.org-1:w1cLUi8dv3hnoSPGAuibQv+f9TZLr6cv/Hm9XgU50cw=' -- \
+        'bash scripts/woodpecker-devenv.sh'
+      ;;
+    compatibility)
+      run compatibility/supported "$(step_image compatibility supported-omarchy-v4-0-1)" default root -- \
+        'bash scripts/woodpecker-compatibility.sh 13f18b2cb7286fb54f87daf571a031aa6af3d8f0'
+      run compatibility/quattro-canary "$(step_image compatibility quattro-canary)" default root -- \
+        'bash scripts/woodpecker-compatibility.sh quattro' || printf 'quattro canary failed (allowed, as in CI)\n'
+      ;;
+  esac
+done
+printf '\nHeadless pipelines passed: %s\n' "${pipelines[*]}"

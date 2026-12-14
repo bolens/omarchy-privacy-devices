@@ -6,4 +6,6 @@ trap 'rm -rf -- "$validation_dir"' EXIT
 git -C "$root" archive "$(git -C "$root" write-tree)" | tar -x -C "$validation_dir"
 omarchy plugin validate "$validation_dir"
 cd "$root"
-PRIVACY_RUNTIME_TESTS=never npm test
+# Portable checks only: no Qt imports, session harnesses, live desktop or devices.
+# Run `npm test` (headless container) for the full gate before pushing.
+npm run test:portable

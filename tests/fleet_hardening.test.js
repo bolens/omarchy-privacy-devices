@@ -9,9 +9,8 @@ const ci = read(".github/workflows/ci.yml")
 const release = read(".github/workflows/release.yml")
 const dependabot = read(".github/dependabot.yml")
 const packageMetadata = JSON.parse(read("package.json"))
-const compatibility = fs.existsSync(".github/workflows/compatibility.yml")
-  ? read(".github/workflows/compatibility.yml")
-  : ""
+const compatibility = read(".woodpecker/compatibility.yml")
+const compatibilityScript = read("scripts/woodpecker-compatibility.sh")
 const labeler = read(".github/labeler.yml")
 const labelsWorkflow = read(".github/workflows/labels.yml")
 const issueForms = fs.readdirSync(".github/ISSUE_TEMPLATE")
@@ -46,8 +45,15 @@ assert.match(ci, /concurrency:[\s\S]*cancel-in-progress:\s*true/)
 assert.doesNotMatch(ci, /runs-on:\s*ubuntu-latest/)
 assert.match(ci, /PRIVATE KEY\|gh\[pousr\]_/)
 
-assert.match(compatibility, /schedule:/)
-assert.match(labelsWorkflow, /pull_request_target:/)
+assert.match(compatibility, /- event: cron\n    cron: compatibility/)
+assert.ok(!fs.existsSync(".github/workflows/compatibility.yml"), "compatibility runs natively in Woodpecker")
+// GitHub blocks pull_request_target on public repositories by default; only
+// same-repository, non-Dependabot pull requests can receive a label token.
+assert.doesNotMatch(labelsWorkflow, /^\s*pull_request_target:/m)
+assert.match(labelsWorkflow, /^  pull_request:\n    types: \[opened, synchronize, reopened\]/m)
+assert.match(labelsWorkflow, /github\.event\.pull_request\.head\.repo\.full_name == github\.repository/)
+assert.match(labelsWorkflow, /github\.actor != 'dependabot\[bot\]'/)
+assert.doesNotMatch(read(".github/workflows/auto-assign.yml"), /^\s*pull_request_target:/m)
 assert.match(labelsWorkflow, /permissions:\s*\{\}/)
 assert.match(labelsWorkflow, /pull-requests:\s*write/)
 assert.doesNotMatch(labelsWorkflow, /issues:\s*write/)
@@ -62,26 +68,32 @@ for (const form of issueForms) assert.match(form, /^labels: .*needs-triage/m)
 const nativeToolchain = read(".woodpecker/plugin.yml").match(/ghcr\.io\/bolens\/omarchy-plugin-ci@sha256:[0-9a-f]{64}/g) || []
 assert.equal(nativeToolchain.length, 2, "preparation and offline validation require pinned images")
 assert.equal(new Set(nativeToolchain).size, 1, "native steps must use the same admitted image")
-for (const consumer of [ci, compatibility, read(".woodpecker/site.yml")]) {
+for (const [consumer, count] of [[ci, 1], [compatibility, 2], [read(".woodpecker/site.yml"), 1]]) {
   const images = consumer.match(/ghcr\.io\/bolens\/omarchy-plugin-ci@sha256:[0-9a-f]{64}/g) || []
-  assert.deepEqual(images, [nativeToolchain[0]], "every consumer must share the native immutable image")
+  assert.deepEqual(images, Array(count).fill(nativeToolchain[0]), "every consumer must share the native immutable image")
 }
 assert.doesNotMatch(ci, /\bpacman\s+-Syu\b/)
 assert.doesNotMatch(compatibility, /\bpacman\s+-Syu\b/)
 assert.match(compatibility, /13f18b2cb7286fb54f87daf571a031aa6af3d8f0/)
-assert.match(compatibility, /omarchy-ref:\s*quattro/)
-assert.match(compatibility, /workflow_dispatch:/)
-assert.match(compatibility, /npm ci --ignore-scripts/)
-assert.match(compatibility, /\$GITHUB_WORKSPACE:\/source:ro/,
-  "compatibility checks must not write into the checkout")
-assert.match(compatibility, /--tmpfs \/workspace:/,
-  "compatibility checks need an isolated writable workspace")
-assert.match(compatibility, /cp -a \/source\/\. \/workspace/,
-  "compatibility checks must copy the read-only checkout into the isolated workspace")
+assert.match(compatibility, /woodpecker-compatibility\.sh quattro/)
+assert.match(compatibility, /- name: quattro-canary\n(?:    .+\n)*?    failure: ignore/, "the canary reports drift without failing")
+assert.doesNotMatch(compatibility.split("- name: quattro-canary")[0], /failure: ignore/, "the supported release must pass")
+assert.match(compatibility, /- event: manual/)
+assert.match(compatibilityScript, /npm ci --ignore-scripts/)
+assert.match(compatibilityScript, /\[\[ \$# == 1 && \$1 =~ \^\[A-Za-z0-9\._\/-\]\+\$ \]\]/, "only a plain Omarchy ref is accepted")
+assert.match(compatibilityScript, /scratch=\$\(mktemp -d\)\ntrap 'rm -rf -- "\$scratch"' EXIT/,
+  "the fetched Omarchy tree and HOME/XDG roots are private and removed")
+assert.match(compatibilityScript, /export HOME="\$scratch\/home" XDG_CONFIG_HOME="\$scratch\/config"/)
+assert.match(compatibilityScript, /OMARCHY_PLUGIN_VALIDATE="\$omarchy\/bin\/omarchy-plugin-validate"/,
+  "archive validation uses the fetched revision, not a host install")
+assert.match(compatibilityScript, /PRIVACY_RUNTIME_TESTS=never/)
+assert.match(compatibilityScript, /with-qml-imports\.sh "\$omarchy\/shell" npm test\n/)
+assert.match(compatibilityScript, /with-qml-imports\.sh "\$omarchy\/shell" scripts\/lint-qml\n/)
 assert.match(runner, /git archive HEAD \| tar -x -C "\$validation_dir"/)
 assert.match(runner, /omarchy plugin validate "\$validation_dir"/)
 assert.match(preCommit, /archive "\$\(git -C "\$root" write-tree\)"/)
-assert.match(preCommit, /PRIVACY_RUNTIME_TESTS=never/)
+assert.match(preCommit, /^npm run test:portable$/m, "commits run the portable suite only")
+assert.doesNotMatch(preCommit, /^[^#\n]*npm test/m)
 assert.ok(fs.statSync(".githooks/pre-commit").mode & 0o100)
 
 assert.match(release, /actions\/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8/)
@@ -119,12 +131,13 @@ assert.doesNotMatch(capture, /quickshell\s+(kill|--kill)|qs\s+kill/)
 
 console.log("Fleet hardening contracts passed")
 
-// A graphical workstation must not silently turn an ordinary push into a live test.
+// A graphical workstation must not turn an ordinary push into a desktop test;
+// the full gate is the opt-in isolated headless container.
 const hookSandbox = fs.mkdtempSync(path.join(os.tmpdir(), "privacy-push-hook-"))
 try {
   const stubs = {
     git: 'printf "%s\\n" "$HOOK_TEST_ROOT"',
-    npm: 'if [ "$1" = test ]; then printf "%s\\n" "${PRIVACY_RUNTIME_TESTS-}"; fi',
+    npm: 'if [ "$1" = test ] || [ "$1" = run ]; then printf "%s\\n" "$*"; fi',
     python3: ':',
     ruby: ':',
     actionlint: ':',
@@ -134,11 +147,15 @@ try {
     fs.writeFileSync(path.join(hookSandbox, name), `#!/bin/sh\n${body}\n`, { mode: 0o755 })
   const env = { ...process.env, PATH: `${hookSandbox}:${process.env.PATH}`, HOOK_TEST_ROOT: process.cwd() }
   delete env.PRIVACY_RUNTIME_TESTS
+  delete env.PLUGIN_PREPUSH_HEADLESS
   const runHook = overrides => execFileSync("bash", [".githooks/pre-push"], {
     env: { ...env, ...overrides }, encoding: "utf8",
   }).trim()
-  assert.equal(runHook({}), "never", "ordinary pushes must not auto-detect a live compositor")
-  assert.equal(runHook({ PRIVACY_RUNTIME_TESTS: "always" }), "always", "explicit owned graphical checks remain available")
+  const tests = output => output.split("\n").filter(line => /^(test|run test)/.test(line))
+  assert.deepEqual(tests(runHook({ WAYLAND_DISPLAY: "wayland-1" })), ["run test:portable", "run test:docs"],
+    "ordinary pushes run portable checks even inside a graphical session")
+  assert.deepEqual(tests(runHook({ PLUGIN_PREPUSH_HEADLESS: "1" })),
+    ["run test:portable", "run test:headless", "run test:docs"], "the full gate is an explicit headless opt-in")
 } finally {
   fs.rmSync(hookSandbox, { recursive: true, force: true })
 }

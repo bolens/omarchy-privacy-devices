@@ -1,0 +1,29 @@
+# Weekly Omarchy compatibility: the supported release must pass; the quattro
+# canary reports drift without failing the pipeline. Schedule: Woodpecker cron
+# named "compatibility" (Mondays 08:41 UTC); also runnable manually.
+labels:
+  platform: linux/amd64
+  backend: docker
+clone:
+  git:
+    image: docker.io/woodpeckerci/plugin-git@sha256:b8d2401997be68ec25d62bd753fe5d30236e029fe007a5e823177e0e485ae205
+    settings:
+      depth: 1
+when:
+  - event: cron
+    cron: compatibility
+  - event: manual
+steps:
+  - name: supported-omarchy-v4-0-1
+    image: ghcr.io/bolens/omarchy-plugin-ci@sha256:af5a6ae41d7c531e18fc0a2f260af8abafa4b0f5e5c9b224fda9f86d3af84b6b
+    environment:
+      CI: 'true'
+    commands:
+      - bash scripts/woodpecker-compatibility.sh 13f18b2cb7286fb54f87daf571a031aa6af3d8f0
+  - name: quattro-canary
+    image: ghcr.io/bolens/omarchy-plugin-ci@sha256:af5a6ae41d7c531e18fc0a2f260af8abafa4b0f5e5c9b224fda9f86d3af84b6b
+    failure: ignore
+    environment:
+      CI: 'true'
+    commands:
+      - bash scripts/woodpecker-compatibility.sh quattro

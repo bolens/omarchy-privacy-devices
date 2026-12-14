@@ -19,7 +19,18 @@ in
   env.SSL_CERT_FILE = "${pkgs.cacert}/etc/ssl/certs/ca-bundle.crt";
   env.PRIVACY_RUNTIME_TESTS = "never";
   env.OMARCHY_PLUGIN_VALIDATE = "${inputs.omarchy}/bin/omarchy-plugin-validate";
-  scripts.repo-check.exec = "npm ci --ignore-scripts --no-audit && npm test";
+  # Portable gate plus the pinned (never the host) archive validator. The full
+  # npm test gate runs Qt and the QML runtime in scripts/test-headless.
+  scripts.repo-check.exec = ''
+    set -euo pipefail
+    npm ci --ignore-scripts --no-audit
+    bash tests/run_all.sh --portable
+    validation_dir=$(mktemp -d)
+    trap 'rm -rf -- "$validation_dir"' EXIT
+    git archive HEAD | tar -x -C "$validation_dir"
+    # Through PATH's bash: Nix images have no /bin/bash for its shebang.
+    bash "$OMARCHY_PLUGIN_VALIDATE" "$validation_dir"
+  '';
   enterTest = "repo-check";
 
   containers.shell = {

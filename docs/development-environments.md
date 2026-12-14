@@ -11,7 +11,7 @@ repo-check
 devenv test
 ```
 
-The shell supplies Python, Node.js 24, Ruby, Bash, Git, jq, ShellCheck, and GNU utilities. `repo-check` installs locked npm dependencies with install scripts disabled, then runs `npm test` with live QML tests explicitly disabled. The archive validator comes from the same pinned Omarchy revision as CI; no desktop installation is required for it. See [TESTING.md](../TESTING.md) for the full matrix. Live camera, microphone, screen capture, PipeWire, compositor, and privileged operations require their owning Linux/Omarchy host and explicit authorization.
+The shell supplies Python, Node.js 24, Ruby, Bash, Git, jq, ShellCheck, and GNU utilities. `repo-check` installs locked npm dependencies with install scripts disabled, runs the explicit portable mode (`bash tests/run_all.sh --portable`: Node, Python and ShellCheck checks), then validates the plugin archive with the validator from the same pinned Omarchy revision as CI; no desktop installation is required. The ordinary `npm test` runs the full gate through `scripts/test-headless`, which needs rootless Podman or Docker on the host. See [TESTING.md](../TESTING.md) for the full matrix. Live camera, microphone, screen capture, PipeWire, compositor, and privileged operations require their owning Linux/Omarchy host and explicit authorization.
 
 Commit `devenv.lock` with deliberate input updates. Local state and `devenv.local.nix` / `devenv.local.yaml` overrides are ignored. Existing Nix cache settings are used without changing daemon trust.
 
@@ -21,7 +21,7 @@ Build and load the development image, then run a command with a local engine:
 
 ```sh
 python3 scripts/development-container.py build podman
-python3 scripts/development-container.py run podman -- bash -c 'npm ci --ignore-scripts --no-audit && npm test'
+python3 scripts/development-container.py run podman -- bash -c 'npm ci --ignore-scripts --no-audit && bash tests/run_all.sh --portable'
 # Substitute docker for podman to use Docker.
 ```
 
@@ -35,7 +35,7 @@ The image contains tools, not checkout files. Build archives live under `.devenv
 
 ```sh
 python3 scripts/development-container.py build apple
-python3 scripts/development-container.py run apple -- bash -c 'npm ci --ignore-scripts --no-audit && npm test'
+python3 scripts/development-container.py run apple -- bash -c 'npm ci --ignore-scripts --no-audit && bash tests/run_all.sh --portable'
 ```
 
 The helper exports an OCI archive and uses `container image load`. Native ARM Macs target `aarch64-linux`; x86 Linux builds target `x86_64-linux`. [Building Linux images from macOS requires a Linux builder](https://devenv.sh/containers/). This workflow does not assume Apple container implements Docker Compose or Docker's daemon API.
