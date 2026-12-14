@@ -3,7 +3,10 @@ set -euo pipefail
 root=$(git rev-parse --show-toplevel)
 cd "$root"
 npm ci
-PRIVACY_RUNTIME_TESTS="${PRIVACY_RUNTIME_TESTS:-never}" npm test
+# Never touches the live desktop, audio or devices. PLUGIN_PREPUSH_HEADLESS=1
+# also runs the complete CI gate in its isolated headless container first.
+npm run test:portable
+if [[ ${PLUGIN_PREPUSH_HEADLESS:-0} == 1 ]]; then npm run test:headless; fi
 npm run test:docs
 npm run build:site
 python3 scripts/check-changelog.py

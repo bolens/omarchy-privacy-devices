@@ -17,7 +17,7 @@ fi
 
 mapfile -t qml_files < <(
   cd "$repo_dir"
-  printf '%s\n' ./*.qml ./tests/qml/*.qml | sort
+  printf '%s\n' ./*.qml ./tests/qml/*.qml | LC_ALL=C sort
 )
 
 # Runtime harnesses resolve plugin components and Model.js beside their entry

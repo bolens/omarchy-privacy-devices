@@ -18,11 +18,13 @@ class ShellHelperTests(unittest.TestCase):
             command = fake_bin / name
             command.write_text("#!/bin/sh\nset -eu\n" + body + "\n")
             command.chmod(0o755)
-        # Resolve the fixtures' GNU utilities from the development environment;
-        # /usr/bin contains BSD variants on macOS. Keep service commands mocked.
+        # Resolve the fixtures' GNU utilities and the helpers' interpreter from
+        # the development environment; /usr/bin contains BSD variants on macOS
+        # and no bash in Nix images. Only these links and the mocks are on PATH,
+        # so real service commands are never reachable from any host.
         for name in (
-            "awk", "basename", "cat", "chmod", "date", "grep", "id",
-            "mkdir", "mv", "readlink", "rm", "stat",
+            "awk", "basename", "bash", "cat", "chmod", "date", "env", "grep", "id",
+            "install", "mkdir", "mv", "readlink", "rm", "stat", "tee", "touch",
         ):
             if name not in (commands or {}):
                 executable = shutil.which(name)
@@ -30,7 +32,7 @@ class ShellHelperTests(unittest.TestCase):
                 (fake_bin / name).symlink_to(executable)
         environment = os.environ.copy()
         environment.update({
-            "PATH": f"{fake_bin}:/usr/bin:/bin",
+            "PATH": str(fake_bin),
             "HOME": str(directory / "home"),
             "TEST_LOG": str(directory / "calls.log"),
         })

@@ -1,10 +1,8 @@
-name: CI
+name: Release validation
 
+# Pull requests and main are validated by Woodpecker (.woodpecker/*.yml).
+# This hosted gate only runs for signed releases through release.yml.
 on:
-  push:
-    branches: [main]
-  pull_request:
-  workflow_dispatch:
   workflow_call:
     inputs:
       release_validation:
@@ -100,7 +98,8 @@ jobs:
           scripts/deploy-shell-runtime scripts/lint-qml
           scripts/prune-capture-recovery scripts/publish-screenshot-assets
           scripts/restart-shell-safely scripts/restore-capture-state
-          scripts/select-capture-monitor scripts/verify-capture-postconditions
+          scripts/select-capture-monitor scripts/test-headless
+          scripts/verify-capture-postconditions
           tests/run_all.sh tests/run_qml_runtime.sh
 
       - name: Validate plugin manifest

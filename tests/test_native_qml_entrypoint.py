@@ -76,7 +76,7 @@ class NativeQmlContract(unittest.TestCase):
             sentinel = prepared / "preserve"
             sentinel.write_text("unrelated content")
             result = subprocess.run(["bash", str(script), "--prepare"], text=True, capture_output=True, timeout=3,
-                                    env={**os.environ, "PATH": str(bindir) + ":/usr/bin:/bin", "NATIVE_TEST_GIT_CALL": str(root / "git-called")})
+                                    env={**os.environ, "PATH": str(bindir) + os.pathsep + os.environ.get("PATH", ""), "NATIVE_TEST_GIT_CALL": str(root / "git-called")})
             self.assertNotEqual(result.returncode, 0)
             self.assertFalse((root / "git-called").exists(), "existing input must reject before any Git operation")
             self.assertEqual(sentinel.read_text(), "unrelated content")

@@ -9,12 +9,20 @@ maintainer guides that define release and validation procedures.
 
 ### Fixed
 
+- Restore maintainer assignment and pull request labels, which GitHub stopped starting for public repositories.
+
 - Keep Pages deployments tied to the current workflow attempt and wait for uploaded artifact metadata.
 
 - Restore widget and service settings when the scoped host rejects a save, and report failure instead of claiming changes were applied.
 ### Added
 
+- Run the complete CI gate locally with `npm test` in an isolated headless container; tests never draw on or attach to the desktop, audio or devices.
+
 - Add native repository policy checks alongside the existing protected GitHub checks.
+
+### Changed
+
+- Validate pull requests and `main` entirely in Woodpecker, including the development environment, Spec Kit and weekly Omarchy compatibility checks.
 
 
 ### Fixed

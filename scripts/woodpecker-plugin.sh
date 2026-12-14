@@ -108,7 +108,7 @@ export OMABAR_QML_TESTS=never OMABAR_LIVE_TESTS=never MMW_QML_TESTS=never
 export P2P_RUNTIME_TESTS=never PRIVACY_RUNTIME_TESTS=never
 
 
-shellcheck scripts/build-site.sh scripts/capture-environment-guard scripts/capture-plugin-fingerprint scripts/capture-screenshots scripts/deploy-shell-runtime scripts/lint-qml scripts/prune-capture-recovery scripts/publish-screenshot-assets scripts/restart-shell-safely scripts/restore-capture-state scripts/select-capture-monitor scripts/verify-capture-postconditions tests/run_all.sh tests/run_qml_runtime.sh
+shellcheck scripts/build-site.sh scripts/capture-environment-guard scripts/capture-plugin-fingerprint scripts/capture-screenshots scripts/deploy-shell-runtime scripts/lint-qml scripts/prune-capture-recovery scripts/publish-screenshot-assets scripts/restart-shell-safely scripts/restore-capture-state scripts/select-capture-monitor scripts/test-headless scripts/verify-capture-postconditions tests/run_all.sh tests/run_qml_runtime.sh
 
 mkdir "$RUNNER_TEMP/plugin"
 git archive HEAD | tar -x -C "$RUNNER_TEMP/plugin"

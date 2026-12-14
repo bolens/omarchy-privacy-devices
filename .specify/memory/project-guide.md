@@ -35,10 +35,11 @@ device commands and temporary roots; privacy-safe labels require positive eviden
 ## Validation and operational limits
 
 ```sh
-PRIVACY_RUNTIME_TESTS=never npm test
+npm test
+bash tests/run_all.sh --portable
 ```
 
-Select QML harnesses and scripts/lint-qml when the engine boundary changes. Live camera,
+The full `npm test` gate runs the pinned Woodpecker plugin pipeline in an isolated headless container (`scripts/test-headless`) with its own compositor and private PipeWire registry; it never attaches to the host desktop, audio or devices. Portable mode runs Node, Python and ShellCheck checks only. Select QML harnesses and scripts/lint-qml when the engine boundary changes. Live camera,
 microphone, screen capture, PipeWire, compositor, and privileged helper actions remain
 separately authorized. A passing mock test is not evidence that a real device is
 disabled.
