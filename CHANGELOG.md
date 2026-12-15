@@ -22,6 +22,8 @@ maintainer guides that define release and validation procedures.
 
 ### Changed
 
+- Fail CI when the committed changelog page falls behind `CHANGELOG.md`.
+
 - Validate pull requests and `main` entirely in Woodpecker, including the development environment, Spec Kit and weekly Omarchy compatibility checks.
 
 - The weekly `quattro` compatibility canary now runs the full gate and reports real upstream drift instead of stopping at the reviewed-source check.
