@@ -293,10 +293,8 @@ desktop behavior. No version or release is created by CI.
 
 The `devenv` pipeline runs `devenv test` in the pinned Nix image on every pull
 request and push to `main`, returning early when no environment input changed
-so the required status always reports. macOS devenv and the Docker development
-and editor images need macOS or a Docker daemon, which the unprivileged native
-agents lack; the non-required `Development environment (hosted platforms)`
-workflow keeps those.
+so the required status always reports. The hosted workflow covers Apple Silicon
+devenv. The protected packaging workflow covers both Docker images.
 
 The pre-commit and pre-push hooks run the portable suite even on a graphical
 desktop. Set `PLUGIN_PREPUSH_HEADLESS=1` to also run the complete gate in its
@@ -445,8 +443,7 @@ The four required Woodpecker checks share two concurrent slots per repository.
 On pull requests, plugin and site steps skip work only for recognized unrelated
 paths. Mixed, missing or invalid file lists run the gate. Repository policy
 always runs. The pinned Harbor layers seed devenv and policy wheels without
-sharing writable directories. GitHub selects the remaining Docker and macOS
-matrix directly by path. Manual runs exercise both platforms.
+sharing writable directories. GitHub selects Apple Silicon checks by path.
 
 ## Native platform qualification
 

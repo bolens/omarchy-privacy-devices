@@ -1,12 +1,8 @@
-name: Development environment (hosted platforms)
-
-# Linux devenv runs natively in Woodpecker (.woodpecker/devenv.yml). These jobs
-# need macOS or a Docker daemon, which the unprivileged native agents lack.
+name: Development environment (macOS)
 
 on:
   pull_request:
     paths:
-      - '.devcontainer/**'
       - 'devenv.*'
       - '.github/workflows/devenv.yml'
       - 'backend/**'
@@ -20,7 +16,6 @@ on:
   push:
     branches: [main]
     paths:
-      - '.devcontainer/**'
       - 'devenv.*'
       - '.github/workflows/devenv.yml'
       - 'backend/**'
@@ -42,12 +37,8 @@ concurrency:
 
 jobs:
   validate:
-    name: devenv (${{ matrix.os }})
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-24.04, macos-latest]
-    runs-on: ${{ matrix.os }}
+    name: devenv (macos-latest)
+    runs-on: macos-latest
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -62,24 +53,4 @@ jobs:
       - name: Install pinned devenv
         run: nix profile add --accept-flake-config github:cachix/devenv/b904dcb51fe48c30db250038241507f60752f222
       - name: Validate native development environment
-        if: runner.os == 'macOS'
         run: devenv test
-      - name: Validate Docker development image
-        if: runner.os == 'Linux'
-        run: |
-          python3 scripts/development-container.py build docker
-          python3 scripts/development-container.py run docker -- bash -c 'npm ci --ignore-scripts --no-audit && bash tests/run_all.sh --portable'
-
-      - name: Build and initialize the editor devcontainer
-        if: runner.os == 'Linux'
-        run: |
-          set -euo pipefail
-          image="localhost/plugin-editor:${GITHUB_SHA}"
-          trap 'docker image rm "$image" >/dev/null' EXIT
-          docker build --tag "$image" --file .devcontainer/Dockerfile .devcontainer
-          docker run --rm --read-only --cap-drop ALL \
-            --security-opt no-new-privileges --pids-limit 128 --memory 1g \
-            --cpus 2 --user "$(id -u):$(id -g)" --tmpfs /tmp:rw,size=256m \
-            --env HOME=/tmp/editor-home \
-            --mount "type=bind,source=${GITHUB_WORKSPACE},target=/workspace" \
-            --workdir /workspace "$image" bash .devcontainer/post-create.sh

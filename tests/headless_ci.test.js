@@ -125,7 +125,13 @@ assert.match(read("scripts/woodpecker-repository.sh"), /validate-spec-kit\.py" -
 for (const retired of ["compatibility.yml", "changelog.yml", "source-lint.yml"])
   assert.ok(!fs.existsSync(path.join(root, ".github/workflows", retired)), `${retired} moved to Woodpecker`)
 assert.doesNotMatch(read(".github/workflows/spec-kit.yml"), /^  (?:pull_request|push):/m)
-assert.match(read(".github/workflows/devenv.yml"), /if: runner\.os == 'macOS'\n\s+run: devenv test/)
+const hosted = read(".github/workflows/devenv.yml")
+assert.match(hosted, /runs-on: macos-latest/)
+assert.match(hosted, /run: devenv test/)
+assert.doesNotMatch(hosted, /ubuntu-|docker build|development-container/)
+assert.match(read(".woodpecker/packaging.yaml"), /runner: build01/)
+assert.match(read(".woodpecker/macos.yaml"), /runner: mac01/)
+
 
 console.log("Headless local gate and native CI contracts passed")
 
