@@ -128,3 +128,5 @@ assert.doesNotMatch(read(".github/workflows/spec-kit.yml"), /^  (?:pull_request|
 assert.match(read(".github/workflows/devenv.yml"), /if: runner\.os == 'macOS'\n\s+run: devenv test/)
 
 console.log("Headless local gate and native CI contracts passed")
+
+assert.ok(read("scripts/ci/check-packaging.sh").includes("npm ci --ignore-scripts --no-audit && bash tests/run_all.sh --portable"), "install locked site dependencies inside the development image")

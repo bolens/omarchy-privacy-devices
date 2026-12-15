@@ -52,7 +52,7 @@ extra-trusted-public-keys = devenv.cachix.org-1:w1cLUi8dv3hnoSPGAuibQv+f9TZLr6cv
             --env HOME=/env --env XDG_CONFIG_HOME=/env/config \
             --env XDG_CACHE_HOME=/env/cache --env XDG_STATE_HOME=/env/state \
             --mount "type=bind,source=$work/repo,target=/workspace" \
-            --workdir /workspace "$image" bash tests/run_all.sh --portable
+            --workdir /workspace "$image" bash -c 'npm ci --ignore-scripts --no-audit && bash tests/run_all.sh --portable'
         rm -f -- "$root/.devenv/containers/docker.tar"
         ;;
     *) echo 'Unknown packaging variant.' >&2; exit 2 ;;
