@@ -5,48 +5,44 @@ name: Development environment (hosted platforms)
 
 on:
   pull_request:
+    paths:
+      - '.devcontainer/**'
+      - 'devenv.*'
+      - '.github/workflows/devenv.yml'
+      - 'backend/**'
+      - '*.js'
+      - 'privacy-*'
+      - '*.qml'
+      - 'manifest.json'
+      - 'package*.json'
+      - 'scripts/**'
+      - 'tests/**'
   push:
     branches: [main]
+    paths:
+      - '.devcontainer/**'
+      - 'devenv.*'
+      - '.github/workflows/devenv.yml'
+      - 'backend/**'
+      - '*.js'
+      - 'privacy-*'
+      - '*.qml'
+      - 'manifest.json'
+      - 'package*.json'
+      - 'scripts/**'
+      - 'tests/**'
   workflow_dispatch:
 
 permissions:
   contents: read
-  pull-requests: read
 
 concurrency:
   group: devenv-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
-  changes:
-    runs-on: ubuntu-24.04
-    outputs:
-      environment: ${{ steps.paths.outputs.environment }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          persist-credentials: false
-      - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4
-        id: paths
-        with:
-          filters: |
-            environment:
-              - '.devcontainer/**'
-              - 'devenv.*'
-              - '.github/workflows/devenv.yml'
-              - 'backend/**'
-              - '*.js'
-              - 'privacy-*'
-              - '*.qml'
-              - 'manifest.json'
-              - 'package*.json'
-              - 'scripts/**'
-              - 'tests/**'
-
   validate:
     name: devenv (${{ matrix.os }})
-    needs: changes
-    if: github.event_name == 'workflow_dispatch' || needs.changes.outputs.environment == 'true'
     strategy:
       fail-fast: false
       matrix:
@@ -87,17 +83,3 @@ jobs:
             --env HOME=/tmp/editor-home \
             --mount "type=bind,source=${GITHUB_WORKSPACE},target=/workspace" \
             --workdir /workspace "$image" bash .devcontainer/post-create.sh
-
-  result:
-    name: Development environment (hosted platforms)
-    if: always()
-    needs: [changes, validate]
-    runs-on: ubuntu-24.04
-    steps:
-      - name: Require selected environment checks
-        env:
-          CHANGES: ${{ needs.changes.result }}
-          VALIDATE: ${{ needs.validate.result }}
-        run: |
-          test "$CHANGES" = success
-          case "$VALIDATE" in success|skipped) ;; *) exit 1 ;; esac

@@ -438,3 +438,12 @@ Workflow filenames own status identity; descriptive kebab-case step names group
 checks within each workflow. The new repository group publishes no artifacts or
 releases. Existing plugin/site status aliases and separate GitHub release/Pages
 authorities stay unchanged. Run local commands from the repository root.
+
+## Runner scheduling
+
+The four required Woodpecker checks share two concurrent slots per repository.
+On pull requests, plugin and site steps skip work only for recognized unrelated
+paths. Mixed, missing or invalid file lists run the gate. Repository policy
+always runs. The pinned Harbor layers seed devenv and policy wheels without
+sharing writable directories. GitHub selects the remaining Docker and macOS
+matrix directly by path. Manual runs exercise both platforms.

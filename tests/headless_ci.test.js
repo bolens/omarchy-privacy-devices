@@ -34,8 +34,27 @@ const steps = name => {
 const plugin = steps("plugin").steps
 assert.deepEqual(plugin.map(step => [step.name, step.user, step.network]),
   [["prepare", "root", "default"], ["plugin", "10042:10042", "none"]])
-assert.deepEqual(plugin[0].commands, ["bash scripts/woodpecker-plugin.sh --prepare"])
-assert.deepEqual(plugin[1].commands, ["bash scripts/woodpecker-plugin.sh --offline"])
+assert.deepEqual(plugin[0].commands.slice(1), ["bash scripts/woodpecker-plugin.sh --prepare"])
+assert.deepEqual(plugin[1].commands.slice(1), ["bash scripts/woodpecker-plugin.sh --offline"])
+for (const scope of ["plugin", "site"]) {
+  for (const step of steps(scope).steps) {
+    assert.ok(step.commands[0].includes(`node scripts/ci-scope.cjs ${scope}`))
+    for (const [event, files, skip] of [
+      ["pull_request", '["docs/index.html"]', scope === "plugin"],
+      ["pull_request", '["Button.qml"]', scope === "site"],
+      ["pull_request", '["Button.qml","docs/index.html"]', false],
+      ["pull_request", "[]", false],
+      ["pull_request", "invalid", false],
+      ["manual", '["specs/plan.md"]', false]
+    ]) {
+      const probe = spawnSync("sh", ["-ec", step.commands[0] + "\necho run"], {
+        cwd: root, encoding: "utf8", env: { ...process.env, CI_PIPELINE_EVENT: event, CI_PIPELINE_FILES: files }
+      })
+      assert.equal(probe.status, 0, probe.stderr)
+      assert.equal(probe.stdout.trim(), skip ? `No ${scope} inputs changed` : "run")
+    }
+  }
+}
 const compatibilitySteps = steps("compatibility").steps
 assert.deepEqual(compatibilitySteps.map(step => step.failure), ["fail", "ignore"], "only the canary may fail")
 for (const step of compatibilitySteps)
