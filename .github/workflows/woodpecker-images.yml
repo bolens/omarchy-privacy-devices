@@ -13,6 +13,6 @@ jobs:
     permissions:
       contents: write
       pull-requests: write
-    uses: bolens/.github/.github/workflows/reusable-woodpecker-images.yml@65a002e76991d70133cfa26b27139b1f19c81113
+    uses: bolens/.github/.github/workflows/reusable-woodpecker-images.yml@9b7ed7d4126b23aaefecbd76e1bc725bb53e6e83
     with:
-      tooling-ref: 65a002e76991d70133cfa26b27139b1f19c81113
+      tooling-ref: 9b7ed7d4126b23aaefecbd76e1bc725bb53e6e83

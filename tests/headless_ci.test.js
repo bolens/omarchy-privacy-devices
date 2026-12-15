@@ -59,6 +59,8 @@ assert.equal(spawnSync("bash", [path.join(root, "scripts/test-headless"), "bogus
 const repositoryScript = read("scripts/woodpecker-repository.sh")
 const tooling = repositoryScript.match(/^revision=([0-9a-f]{40})$/m)[1]
 assert.match(repositoryScript, /sync-omarchy-plugin-ci\.py" check "\$PWD"/)
+// The committed changelog page must match a fresh render of CHANGELOG.md.
+assert.match(repositoryScript, /^bash scripts\/check-changelog-page\.sh$/m)
 const images = read(".github/workflows/woodpecker-images.yml")
 assert.match(images, new RegExp(`reusable-woodpecker-images\\.yml@${tooling}\\n[\\s\\S]*tooling-ref: ${tooling}`))
 assert.match(images, /schedule:/)

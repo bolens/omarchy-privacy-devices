@@ -15,7 +15,7 @@ python3 -m venv "$scratch/venv"
 "$scratch/venv/bin/pip" install --disable-pip-version-check ruff==0.17.7 zizmor==1.33.1
 export PATH="$scratch/venv/bin:$scratch/bin:$PATH"
 # The exact shared implementation used by the existing required Source lint job.
-revision=65a002e76991d70133cfa26b27139b1f19c81113
+revision=9b7ed7d4126b23aaefecbd76e1bc725bb53e6e83
 git init --quiet "$scratch/source-tooling"
 GIT_TERMINAL_PROMPT=0 git -C "$scratch/source-tooling" fetch --quiet --depth 1 https://github.com/bolens/.github.git "$revision"
 git -C "$scratch/source-tooling" checkout --quiet --detach FETCH_HEAD
@@ -33,6 +33,7 @@ tar -xzf "$scratch/actionlint.tar.gz" -C "$scratch/bin" actionlint
 actionlint
 zizmor --offline --min-severity medium --min-confidence medium .github
 python3 scripts/check-changelog.py
+bash scripts/check-changelog-page.sh
 fi
 if [[ $mode != --policy ]]; then
 python3 -m unittest discover -s tests -p test_native_repository_documents.py
