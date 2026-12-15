@@ -1,4 +1,8 @@
 # Credential-free repository policy; existing hosted checks remain during proof.
+# Share two slots across all PRs in this repository.
+concurrency:
+  group: plugin-validation
+  limit: 2
 labels:
   platform: linux/amd64
   backend: docker
@@ -14,12 +18,13 @@ when:
   - event: [pull_request, manual]
 steps:
   - name: source-and-workflow-policy
-    image: node:26-trixie@sha256:dbb2466ce9312874d6fb2e7424c0b85a11ba3da17d1c322d0760c78c47d031ff
+    image: harbor.bolens.dev/homelab/woodpecker-policy:ci-20261215-1@sha256:0657cdd7a5f8752ccbc9ac837e7229b6d7b0e7f63a9ff018bf88642eb2f2c47c
+    environment:
+      PIP_FIND_LINKS: /opt/wheels
+      PIP_NO_INDEX: '1'
     commands:
-      - apt-get update && apt-get install -y --no-install-recommends git curl ca-certificates python3 python3-venv shellcheck
       - bash scripts/woodpecker-repository.sh --policy
   - name: repository-documents
-    image: node:26-trixie@sha256:dbb2466ce9312874d6fb2e7424c0b85a11ba3da17d1c322d0760c78c47d031ff
+    image: harbor.bolens.dev/homelab/woodpecker-policy:ci-20261215-1@sha256:0657cdd7a5f8752ccbc9ac837e7229b6d7b0e7f63a9ff018bf88642eb2f2c47c
     commands:
-      - apt-get update && apt-get install -y --no-install-recommends git curl ca-certificates python3 libxml2-utils tidy ruby
       - bash scripts/woodpecker-repository.sh --documents

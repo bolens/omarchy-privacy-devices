@@ -34,8 +34,27 @@ const steps = name => {
 const plugin = steps("plugin").steps
 assert.deepEqual(plugin.map(step => [step.name, step.user, step.network]),
   [["prepare", "root", "default"], ["plugin", "10042:10042", "none"]])
-assert.deepEqual(plugin[0].commands, ["bash scripts/woodpecker-plugin.sh --prepare"])
-assert.deepEqual(plugin[1].commands, ["bash scripts/woodpecker-plugin.sh --offline"])
+assert.deepEqual(plugin[0].commands.slice(1), ["bash scripts/woodpecker-plugin.sh --prepare"])
+assert.deepEqual(plugin[1].commands.slice(1), ["bash scripts/woodpecker-plugin.sh --offline"])
+for (const scope of ["plugin", "site"]) {
+  for (const step of steps(scope).steps) {
+    assert.ok(step.commands[0].includes(`node scripts/ci-scope.cjs ${scope}`))
+    for (const [event, files, skip] of [
+      ["pull_request", '["docs/index.html"]', scope === "plugin"],
+      ["pull_request", '["Button.qml"]', scope === "site"],
+      ["pull_request", '["Button.qml","docs/index.html"]', false],
+      ["pull_request", "[]", false],
+      ["pull_request", "invalid", false],
+      ["manual", '["specs/plan.md"]', false]
+    ]) {
+      const probe = spawnSync("sh", ["-ec", step.commands[0] + "\necho run"], {
+        cwd: root, encoding: "utf8", env: { ...process.env, CI_PIPELINE_EVENT: event, CI_PIPELINE_FILES: files }
+      })
+      assert.equal(probe.status, 0, probe.stderr)
+      assert.equal(probe.stdout.trim(), skip ? `No ${scope} inputs changed` : "run")
+    }
+  }
+}
 const compatibilitySteps = steps("compatibility").steps
 assert.deepEqual(compatibilitySteps.map(step => step.failure), ["fail", "ignore"], "only the canary may fail")
 for (const step of compatibilitySteps)
@@ -45,7 +64,15 @@ assert.equal(steps("devenv").steps[0].environment.DEVENV_INPUTS, "^(backend/|pri
 for (const name of ["repository", "site"]) assert.ok(steps(name).steps.length > 0)
 // Tagged pins are refreshed by the image workflow; the qualified toolchain image stays digest-only.
 for (const file of fs.readdirSync(path.join(root, ".woodpecker"))) {
+  if (["macos.yaml", "packaging.yaml"].includes(file)) {
+    const local = read(`.woodpecker/${file}`)
+    assert.match(local, /^  backend: local$/m)
+    assert.doesNotMatch(local, /pull_request|from_secret|privileged:/)
+    assert.ok(local.includes(file === "macos.yaml" ? "runner: mac01" : "runner: build01"))
+    assert.match(local, /^    image: bash$/m)
+  }
   for (const [, image] of read(`.woodpecker/${file}`).matchAll(/^\s+image: (\S+)$/gm)) {
+    if (["macos.yaml", "packaging.yaml"].includes(file) && image === "bash") continue
     assert.match(image, /^(?:ghcr\.io\/bolens\/omarchy-plugin-ci@sha256:[0-9a-f]{64}|[^@\s]+:[A-Za-z0-9_][A-Za-z0-9_.-]*@sha256:[0-9a-f]{64})$/,
       `${file}: ${image} must be name:tag@sha256 (or the frozen toolchain image)`)
   }
@@ -100,6 +127,14 @@ assert.match(read("scripts/woodpecker-repository.sh"), /validate-spec-kit\.py" -
 for (const retired of ["compatibility.yml", "changelog.yml", "source-lint.yml"])
   assert.ok(!fs.existsSync(path.join(root, ".github/workflows", retired)), `${retired} moved to Woodpecker`)
 assert.doesNotMatch(read(".github/workflows/spec-kit.yml"), /^  (?:pull_request|push):/m)
-assert.match(read(".github/workflows/devenv.yml"), /if: runner\.os == 'macOS'\n\s+run: devenv test/)
+const hosted = read(".github/workflows/devenv.yml")
+assert.match(hosted, /runs-on: macos-latest/)
+assert.match(hosted, /run: devenv test/)
+assert.doesNotMatch(hosted, /ubuntu-|docker build|development-container/)
+assert.match(read(".woodpecker/packaging.yaml"), /runner: build01/)
+assert.match(read(".woodpecker/macos.yaml"), /runner: mac01/)
+
 
 console.log("Headless local gate and native CI contracts passed")
+
+assert.ok(read("scripts/ci/check-packaging.sh").includes("npm ci --ignore-scripts --no-audit && bash tests/run_all.sh --portable"), "install locked site dependencies inside the development image")

@@ -293,10 +293,8 @@ desktop behavior. No version or release is created by CI.
 
 The `devenv` pipeline runs `devenv test` in the pinned Nix image on every pull
 request and push to `main`, returning early when no environment input changed
-so the required status always reports. macOS devenv and the Docker development
-and editor images need macOS or a Docker daemon, which the unprivileged native
-agents lack; the non-required `Development environment (hosted platforms)`
-workflow keeps those.
+so the required status always reports. The hosted workflow covers Apple Silicon
+devenv. The protected packaging workflow covers both Docker images.
 
 The pre-commit and pre-push hooks run the portable suite even on a graphical
 desktop. Set `PLUGIN_PREPUSH_HEADLESS=1` to also run the complete gate in its
@@ -438,3 +436,22 @@ Workflow filenames own status identity; descriptive kebab-case step names group
 checks within each workflow. The new repository group publishes no artifacts or
 releases. Existing plugin/site status aliases and separate GitHub release/Pages
 authorities stay unchanged. Run local commands from the repository root.
+
+## Runner scheduling
+
+The four required Woodpecker checks share two concurrent slots per repository.
+On pull requests, plugin and site steps skip work only for recognized unrelated
+paths. Mixed, missing or invalid file lists run the gate. Repository policy
+always runs. The pinned Harbor layers seed devenv and policy wheels without
+sharing writable directories. GitHub selects Apple Silicon checks by path.
+
+## Native platform qualification
+
+Intel mac01 runs the repository's repo-check script and environment with
+a hash-pinned Darwin 26.05 Nixpkgs input. The locked rolling package set
+and devenv CLI exclude Intel Darwin. GitHub tests the exact locked environment
+on Apple Silicon. Docker builds use the dedicated disposable build01 guest.
+Both native workflows run on main pushes. For review builds, promote a
+reviewed head to its immutable packaging branch. Docker runs on that push.
+Dispatch only macos with MAC01_QUALIFY=1 on the same branch for Intel tests.
+No direct PR event targets a local runner.

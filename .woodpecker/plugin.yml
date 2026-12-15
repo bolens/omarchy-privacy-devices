@@ -1,4 +1,8 @@
 # Public, credential-free validation; no host mounts or Docker socket.
+# Share two slots across all PRs in this repository.
+concurrency:
+  group: plugin-validation
+  limit: 2
 labels:
   platform: linux/amd64
   backend: docker
@@ -16,6 +20,7 @@ steps:
   - name: prepare
     image: ghcr.io/bolens/omarchy-plugin-ci@sha256:af5a6ae41d7c531e18fc0a2f260af8abafa4b0f5e5c9b224fda9f86d3af84b6b
     commands:
+      - if [ "$(node scripts/ci-scope.cjs plugin)" = skip ]; then echo "No plugin inputs changed"; exit 0; fi
       - bash scripts/woodpecker-plugin.sh --prepare
   - name: plugin
     image: ghcr.io/bolens/omarchy-plugin-ci@sha256:af5a6ae41d7c531e18fc0a2f260af8abafa4b0f5e5c9b224fda9f86d3af84b6b
@@ -27,4 +32,5 @@ steps:
     environment:
       CI: 'true'
     commands:
+      - if [ "$(node scripts/ci-scope.cjs plugin)" = skip ]; then echo "No plugin inputs changed"; exit 0; fi
       - bash scripts/woodpecker-plugin.sh --offline

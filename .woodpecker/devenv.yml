@@ -1,5 +1,9 @@
 # Native development environment check; credential-free, no host mounts.
 # Always reports status so the required check never waits on a path filter.
+# Share two slots across all PRs in this repository.
+concurrency:
+  group: plugin-validation
+  limit: 2
 labels:
   platform: linux/amd64
   backend: docker
@@ -15,7 +19,7 @@ when:
   - event: [pull_request, manual]
 steps:
   - name: development-environment
-    image: docker.io/nixos/nix:2.36.1@sha256:c6d705b3a31501522d4492c4c136d785618a593ea0f30a6be1cbf3e5d8e0fc90
+    image: harbor.bolens.dev/homelab/woodpecker-devenv:ci-20261215-1@sha256:66c168fca2942746d45c3f72f8db559d0b34fb51daf438200dd3350e06834b5f
     environment:
       CI: 'true'
       DEVENV_INPUTS: '^(backend/|privacy-[^/]+$)'

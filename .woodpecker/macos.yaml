@@ -1,0 +1,22 @@
+# Dedicated Intel macOS VM; no registry publication credentials.
+labels:
+  platform: darwin/amd64
+  backend: local
+  runner: mac01
+clone:
+  git:
+    image: docker.io/woodpeckerci/plugin-git:2.12.1@sha256:b8d2401997be68ec25d62bd753fe5d30236e029fe007a5e823177e0e485ae205
+    settings:
+      depth: 0
+      partial: false
+when:
+  - event: push
+    branch: main
+  - event: manual
+    branch: [main, ci/packaging/*]
+    evaluate: 'MAC01_QUALIFY == "1"'
+steps:
+  - name: macos-portable
+    image: bash
+    commands:
+      - bash scripts/ci/check-macos.sh
