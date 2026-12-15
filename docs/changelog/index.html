@@ -4,6 +4,9 @@
 <h2 id="unreleased">Unreleased</h2>
 <h3>Fixed</h3>
 <ul>
+<li>Restore maintainer assignment and pull request labels, which GitHub stopped starting for public repositories.</li>
+</ul>
+<ul>
 <li>Keep Pages deployments tied to the current workflow attempt and wait for uploaded artifact metadata.</li>
 </ul>
 <ul>
@@ -11,7 +14,20 @@
 </ul>
 <h3>Added</h3>
 <ul>
+<li>Run the complete CI gate locally with <code>npm test</code> in an isolated headless container; tests never draw on or attach to the desktop, audio or devices.</li>
+</ul>
+<ul>
 <li>Add native repository policy checks alongside the existing protected GitHub checks.</li>
+</ul>
+<h3>Changed</h3>
+<ul>
+<li>Validate pull requests and <code>main</code> entirely in Woodpecker, including the development environment, Spec Kit and weekly Omarchy compatibility checks.</li>
+</ul>
+<ul>
+<li>The weekly <code>quattro</code> compatibility canary now runs the full gate and reports real upstream drift instead of stopping at the reviewed-source check.</li>
+</ul>
+<ul>
+<li>Share CI scripts with the other Omarchy plugins and refresh Woodpecker image pins weekly.</li>
 </ul>
 <h3>Fixed</h3>
 <ul>
