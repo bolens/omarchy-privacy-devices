@@ -16,7 +16,7 @@ when:
     branch: [main, ci/packaging/*]
     evaluate: 'MAC01_QUALIFY == "1"'
 steps:
-  - name: macos-devenv
+  - name: macos-portable
     image: bash
     commands:
       - bash scripts/ci/check-macos.sh
