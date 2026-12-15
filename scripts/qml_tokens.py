@@ -21,11 +21,12 @@ EXPECTED = {
 }
 
 
-def refine(name, source, expected_sha256):
-    assert hashlib.sha256(source).hexdigest() == expected_sha256, (
-        "Unsupported vendor source"
-    )
-    text = source.decode("utf-8")
+def type_groups(text):
+    """Give each anonymous QtObject token group a named component type.
+
+    qmllint cannot see members of `readonly property QtObject x: QtObject {...}`;
+    a named inline component makes them visible. No source pinning happens here.
+    """
     groups = []
 
     def replace(match):
@@ -59,9 +60,20 @@ def refine(name, source, expected_sha256):
         )
 
     result = PATTERN.sub(replace, text)
-    assert tuple(group["name"] for group in groups) == EXPECTED[name]
-    assert text.startswith("pragma Singleton\n")
-    result = result.replace(
-        "pragma Singleton\n", "pragma Singleton\npragma ComponentBehavior: Bound\n", 1
+    if result.startswith("pragma Singleton\n") and "pragma ComponentBehavior:" not in result:
+        result = result.replace(
+            "pragma Singleton\n", "pragma Singleton\npragma ComponentBehavior: Bound\n", 1
+        )
+    return result, groups
+
+
+def refine(name, source, expected_sha256):
+    assert hashlib.sha256(source).hexdigest() == expected_sha256, (
+        "Unsupported vendor source"
     )
+    text = source.decode("utf-8")
+    assert text.startswith("pragma Singleton\n")
+    assert "pragma ComponentBehavior:" not in text
+    result, groups = type_groups(text)
+    assert tuple(group["name"] for group in groups) == EXPECTED[name]
     return result.encode("utf-8"), groups

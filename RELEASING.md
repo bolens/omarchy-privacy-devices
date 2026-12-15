@@ -205,7 +205,7 @@ candidate through a new pull request before tagging.
 The native repository pipeline checks maintained python, javascript files selected by
 [`.github/source-lint.json`](.github/source-lint.json) on every pull request
 and push to `main`. Existing native checks remain part of the merge gate.
-Use the [shared local reproduction instructions](https://github.com/bolens/.github/blob/90bd2559af8385e58243a8e8d21eac98f80516a2/docs/source-lint.md)
+Use the [shared local reproduction instructions](https://github.com/bolens/.github/blob/65a002e76991d70133cfa26b27139b1f19c81113/docs/source-lint.md)
 with the same tooling revision pinned in
 [the native policy helper](scripts/woodpecker-repository.sh). Review exclusions when adding
 source files; generated and imported files retain their native validation.

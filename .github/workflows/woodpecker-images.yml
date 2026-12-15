@@ -1,0 +1,18 @@
+# Dependabot does not read .woodpecker/*.yml; refresh its tagged image pins weekly.
+name: Woodpecker images
+
+on:
+  schedule:
+    - cron: "58 6 * * 3"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  update:
+    permissions:
+      contents: write
+      pull-requests: write
+    uses: bolens/.github/.github/workflows/reusable-woodpecker-images.yml@65a002e76991d70133cfa26b27139b1f19c81113
+    with:
+      tooling-ref: 65a002e76991d70133cfa26b27139b1f19c81113

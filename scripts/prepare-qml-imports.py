@@ -1,5 +1,12 @@
 #!/usr/bin/env python3
-"""Prepare reviewed CI-only Omarchy imports without changing installed source."""
+"""Prepare reviewed CI-only Omarchy imports without changing installed source.
+
+Shared from bolens/.github (omarchy-plugin/); edit it there. The default mode
+accepts only the reviewed, hash-pinned supported revision. --canary prepares any
+other revision for the compatibility canary without those pins: it applies no
+palette backport and only names the style token groups for qmllint, and its
+receipt records that the source was not reviewed.
+"""
 
 import argparse
 import hashlib
@@ -9,7 +16,7 @@ import shutil
 import stat
 
 from qml_palette import qualify_palette
-from qml_tokens import refine
+from qml_tokens import refine, type_groups
 
 BASE = Path(__file__).resolve().parent
 
@@ -133,20 +140,93 @@ def prepare(source, output):
     return receipt
 
 
+CANARY_LIMIT = 64 * 1024**2
+
+
+def prepare_canary(source, output):
+    source = source.resolve(strict=True)
+    if output.exists() or output.is_symlink():
+        raise ValueError("Prepared QML imports require a new output directory")
+    output = output.resolve()
+    if output == source or source in output.parents or output in source.parents:
+        raise ValueError("Prepared imports must be separate from original source")
+    observed = {}
+    for path in source.rglob("*"):
+        if path.is_symlink():
+            raise ValueError("Omarchy import source must not contain links")
+        if path.is_file():
+            observed[str(path.relative_to(source))] = (
+                path.read_bytes(),
+                bool(path.stat().st_mode & 0o111),
+            )
+        elif not path.is_dir():
+            raise ValueError("Unsupported special file in Omarchy imports")
+    if "Commons/qmldir" not in observed:
+        raise ValueError("Omarchy canary source has no Commons module")
+    if sum(len(data) for data, _ in observed.values()) > CANARY_LIMIT:
+        raise ValueError("Omarchy import source is oversized")
+    groups = {}
+    for filename in ("Style.qml", "Color.qml"):
+        name = "Commons/" + filename
+        if name in observed:
+            data, executable = observed[name]
+            text, fields = type_groups(data.decode("utf-8"))
+            observed[name] = text.encode("utf-8"), executable
+            groups[filename] = fields
+    output.mkdir(mode=0o700)
+    identity = output.stat().st_dev, output.stat().st_ino
+    try:
+        for name, (data, executable) in observed.items():
+            target = output / name
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(data)
+            target.chmod(0o755 if executable else 0o644)
+        receipt = {
+            "mode": "canary",
+            "reviewed": False,
+            "source_files": len(observed),
+            "named_groups": groups,
+            "original_source_changed": False,
+        }
+        (output / "compatibility-receipt.json").write_text(
+            json.dumps(receipt, indent=2) + "\n"
+        )
+    except BaseException:
+        info = output.lstat()
+        if stat.S_ISDIR(info.st_mode) and (info.st_dev, info.st_ino) == identity:
+            shutil.rmtree(output)
+        raise
+    return receipt
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--source-shell", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument(
+        "--canary",
+        action="store_true",
+        help="prepare an unreviewed revision for the compatibility canary",
+    )
     args = parser.parse_args()
     try:
-        receipt = prepare(args.source_shell, args.output)
+        receipt = (prepare_canary if args.canary else prepare)(
+            args.source_shell, args.output
+        )
     except (ValueError, OSError) as error:
         parser.exit(1, str(error) + "\n")
-    print(
-        "Prepared private QML imports ("
-        + str(receipt["source_files"])
-        + " verified files)"
-    )
+    if args.canary:
+        print(
+            "Prepared UNREVIEWED canary QML imports ("
+            + str(receipt["source_files"])
+            + " files; no source pins or palette backport)"
+        )
+    else:
+        print(
+            "Prepared private QML imports ("
+            + str(receipt["source_files"])
+            + " verified files)"
+        )
 
 
 if __name__ == "__main__":
