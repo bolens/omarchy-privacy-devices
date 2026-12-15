@@ -15,7 +15,7 @@ python3 -m venv "$scratch/venv"
 "$scratch/venv/bin/pip" install --disable-pip-version-check ruff==0.17.7 zizmor==1.33.1
 export PATH="$scratch/venv/bin:$scratch/bin:$PATH"
 # The exact shared implementation used by the existing required Source lint job.
-revision=90bd2559af8385e58243a8e8d21eac98f80516a2
+revision=65a002e76991d70133cfa26b27139b1f19c81113
 git init --quiet "$scratch/source-tooling"
 GIT_TERMINAL_PROMPT=0 git -C "$scratch/source-tooling" fetch --quiet --depth 1 https://github.com/bolens/.github.git "$revision"
 git -C "$scratch/source-tooling" checkout --quiet --detach FETCH_HEAD
@@ -24,6 +24,8 @@ npm ci --ignore-scripts --no-audit --no-fund --prefix "$scratch/source-tooling/t
 python3 "$scratch/source-tooling/scripts/lint-source.py" "$PWD"
 # Spec Kit integration manifests and managed files (formerly a hosted job).
 python3 "$scratch/source-tooling/scripts/validate-spec-kit.py" --expected-version current "$PWD"
+# Shared Omarchy plugin CI files must match this tooling revision (omarchy-plugin/).
+python3 "$scratch/source-tooling/scripts/sync-omarchy-plugin-ci.py" check "$PWD"
 # Match the existing immutable shared workflow and accepted native peer tools.
 curl --fail --silent --show-error --location --retry 3 --output "$scratch/actionlint.tar.gz" https://github.com/rhysd/actionlint/releases/download/v1.7.12/actionlint_1.7.12_linux_amd64.tar.gz
 printf '%s  %s\n' 8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8 "$scratch/actionlint.tar.gz" | sha256sum --check --strict
