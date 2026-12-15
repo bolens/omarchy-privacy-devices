@@ -447,3 +447,13 @@ paths. Mixed, missing or invalid file lists run the gate. Repository policy
 always runs. The pinned Harbor layers seed devenv and policy wheels without
 sharing writable directories. GitHub selects the remaining Docker and macOS
 matrix directly by path. Manual runs exercise both platforms.
+
+## Native platform qualification
+
+The local-backend workflows use the dedicated Intel mac01 for the pinned
+devenv test and build01 for the editor and development Docker images.
+They run on main pushes. Review builds require an immutable packaging
+promotion. Dispatch macOS on that ref with MAC01_QUALIFY=1. The Docker
+workflow runs on the promotion push. Local container replay covers the
+Docker-backend YAML files only. Keep the hosted matrix during qualification,
+including Apple Silicon coverage. No direct PR event targets a local runner.

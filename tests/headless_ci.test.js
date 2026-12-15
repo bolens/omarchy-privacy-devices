@@ -64,7 +64,15 @@ assert.equal(steps("devenv").steps[0].environment.DEVENV_INPUTS, "^(backend/|pri
 for (const name of ["repository", "site"]) assert.ok(steps(name).steps.length > 0)
 // Tagged pins are refreshed by the image workflow; the qualified toolchain image stays digest-only.
 for (const file of fs.readdirSync(path.join(root, ".woodpecker"))) {
+  if (["macos.yaml", "packaging.yaml"].includes(file)) {
+    const local = read(`.woodpecker/${file}`)
+    assert.match(local, /^  backend: local$/m)
+    assert.doesNotMatch(local, /pull_request|from_secret|privileged:/)
+    assert.ok(local.includes(file === "macos.yaml" ? "runner: mac01" : "runner: build01"))
+    assert.match(local, /^    image: bash$/m)
+  }
   for (const [, image] of read(`.woodpecker/${file}`).matchAll(/^\s+image: (\S+)$/gm)) {
+    if (["macos.yaml", "packaging.yaml"].includes(file) && image === "bash") continue
     assert.match(image, /^(?:ghcr\.io\/bolens\/omarchy-plugin-ci@sha256:[0-9a-f]{64}|[^@\s]+:[A-Za-z0-9_][A-Za-z0-9_.-]*@sha256:[0-9a-f]{64})$/,
       `${file}: ${image} must be name:tag@sha256 (or the frozen toolchain image)`)
   }
