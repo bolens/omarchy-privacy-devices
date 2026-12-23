@@ -23,7 +23,7 @@ steps:
       - npm run build:site
       - npm run test:site
   - name: accessibility
-    image: ghcr.io/puppeteer/puppeteer:26.1.0@sha256:3d446b8ad7e7e39fa03213f32beed789bf0583582e458bf3afce2a9998285068
+    image: ghcr.io/puppeteer/puppeteer:26.3.0@sha256:a17db30d6972c4bfb849c04a6be562f0695cf8d907fe4e5e848bc768236020a4
     environment:
       HOME: /tmp/owned-home
       PUPPETEER_CACHE_DIR: /home/pptruser/.cache/puppeteer
