@@ -17,6 +17,6 @@
   },
   "devDependencies": {
     "jsdom": "31.3.0",
-    "lighthouse": "13.8.0"
+    "lighthouse": "13.9.1"
   }
 }
